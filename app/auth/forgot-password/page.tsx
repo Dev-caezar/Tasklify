@@ -3,11 +3,11 @@
 import React, { useState } from "react";
 import { Mail, ArrowLeft, Loader2, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
-import { useRouter } from "next/navigation"; // Changed from next/router
+import { useRouter } from "next/navigation";
 import { authService } from "@/services/authApi";
 
 const ForgotPassword = () => {
-  const router = useRouter(); // Use the correct hook
+  const router = useRouter();
   const [email, setEmail] = useState("");
   const [isLoading, setIsLoading] = useState(false);
   const [isSubmitted, setIsSubmitted] = useState(false);

@@ -1,3 +1,5 @@
+import { CreateTaskSchema } from "@/validations/user.schema";
+
 export interface UserProfile {
   id: string;
   fullName: string;
@@ -39,3 +41,7 @@ export interface DashboardData {
   inProgressTasks: number;
   tasks?: Array<Task> | any;
 }
+
+export type UpdateTaskPayload = {
+  id: string;
+} & CreateTaskSchema;

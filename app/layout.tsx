@@ -1,10 +1,13 @@
 import type { Metadata } from "next";
-import { Ubuntu } from "next/font/google"; // Changed to Ubuntu
+import { Ubuntu } from "next/font/google";
 import "./globals.css";
+
+import QueryProvider from "@/providers/query-provider";
+import { SocketProvider } from "@/context/SocketProvider";
 
 const ubuntu = Ubuntu({
   subsets: ["latin"],
-  weight: ["300", "400", "500", "700"], // Ubuntu uses 500 for Medium/SemiBold
+  weight: ["300", "400", "500", "700"],
   variable: "--font-ubuntu",
 });
 
@@ -15,16 +18,18 @@ export const metadata: Metadata = {
 
 export default function RootLayout({
   children,
-}: Readonly<{
+}: {
   children: React.ReactNode;
-}>) {
+}) {
   return (
     <html lang="en" className={`${ubuntu.variable} h-full antialiased`}>
       <body
         className="min-h-full flex flex-col font-ubuntu"
         suppressHydrationWarning={true}
       >
-        {children}
+        <QueryProvider>
+          <SocketProvider>{children}</SocketProvider>
+        </QueryProvider>
       </body>
     </html>
   );

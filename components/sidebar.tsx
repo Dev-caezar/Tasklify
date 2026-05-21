@@ -42,7 +42,7 @@ const Sidebar = () => {
               <span className="text-white font-bold text-xl">T</span>
             </div>
             <span className="text-gray-900 font-bold text-xl tracking-tight">
-              Taskly
+              Taskify
             </span>
           </Link>
         </div>

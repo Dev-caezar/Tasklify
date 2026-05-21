@@ -1,5 +1,5 @@
+import axiosClient from "@/lib/axiosClient";
 import { useAuthStore } from "@/store/authStore";
-import axiosClient from "./axiosClient";
 import {
   LoginSchema,
   RegisterSchema,
