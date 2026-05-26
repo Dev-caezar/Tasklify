@@ -1,10 +1,11 @@
 export interface NotificationData {
-  id?: string;
+  _id?: string;
   message: string;
   task: {
     _id: string;
     title: string;
   };
+  isRead: boolean;
   createdAt?: string;
 }
 

@@ -1,24 +1,52 @@
 "use client";
 
 import React, { FC, useState, useRef, useEffect } from "react";
+import { createPortal } from "react-dom";
 import {
   Bell,
   CheckCircle2,
   MessageSquare,
   Loader2,
   AlertCircle,
+  Trash2,
+  Check,
+  Clock3,
+  X,
 } from "lucide-react";
-import { useGetNotification, useNotification } from "@/hooks/useNotification";
+
+import {
+  useDeleteAllNotification,
+  useDeleteNotification,
+  useGetNotification,
+  useMarkAsRead,
+  useNotification,
+} from "@/hooks/useNotification";
+
 import { useAuthStore } from "@/store/authStore";
 import { NotificationData } from "@/types/notification";
 
 const Notification: FC = () => {
   const [notifications, setNotifications] = useState<NotificationData[]>([]);
   const [isOpen, setIsOpen] = useState(false);
+  const [mounted, setMounted] = useState(false);
+
   const dropdownRef = useRef<HTMLDivElement>(null);
 
   const user = useAuthStore((state) => state.user);
+
   const { data, isLoading, isError, refetch } = useGetNotification();
+
+  const { mutate: markAsRead, isPending: isMarking } = useMarkAsRead();
+
+  const { mutate: deleteNotification, isPending: isDeleting } =
+    useDeleteNotification();
+
+  const { mutate: deleteAllNotification, isPending: isDeletingAll } =
+    useDeleteAllNotification();
+
+  useEffect(() => {
+    setMounted(true);
+  }, []);
 
   useEffect(() => {
     if (data) {
@@ -46,119 +74,273 @@ const Notification: FC = () => {
         setIsOpen(false);
       }
     };
+
     document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
+
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
   }, []);
 
-  const clearAll = () => {
-    setNotifications([]);
+  const unreadNotifications = notifications.filter((item) => !item.isRead);
+
+  const handleMarkAsRead = (id?: string) => {
+    if (!id) return;
+
+    markAsRead(id, {
+      onSuccess: () => {
+        setNotifications((prev) =>
+          prev.map((item) =>
+            item._id === id
+              ? {
+                  ...item,
+                  isRead: true,
+                }
+              : item,
+          ),
+        );
+      },
+    });
   };
 
-  return (
-    <div className="relative font-ubuntu" ref={dropdownRef}>
-      <button
-        onClick={() => setIsOpen(!isOpen)}
-        className={`relative p-2.5 rounded-xl border transition-all active:scale-95 ${
-          isOpen
-            ? "bg-purple-50 border-purple-200 text-purple-600"
-            : "bg-white border-gray-200 text-gray-500 hover:bg-gray-50 hover:text-gray-700"
+  const handleDeleteNotification = (id?: string) => {
+    if (!id) return;
+
+    deleteNotification(id, {
+      onSuccess: () => {
+        setNotifications((prev) => prev.filter((item) => item._id !== id));
+      },
+    });
+  };
+
+  const handleDeleteAll = () => {
+    deleteAllNotification(undefined, {
+      onSuccess: () => {
+        setNotifications([]);
+      },
+    });
+  };
+
+  const sidebarContent = (
+    <div
+      className={`fixed inset-0 z-9999 font-ubuntu transition-opacity duration-300 ${
+        isOpen
+          ? "pointer-events-auto opacity-100"
+          : "pointer-events-none opacity-0"
+      }`}
+    >
+      <div
+        className="absolute inset-0 bg-gray-900/40 backdrop-blur-sm"
+        onClick={() => setIsOpen(false)}
+      />
+
+      <div
+        ref={dropdownRef}
+        className={`absolute inset-y-0 right-0 flex h-screen w-full max-w-110 flex-col border-l border-gray-200 bg-white shadow-2xl transition-transform duration-300 ease-out ${
+          isOpen ? "translate-x-0" : "translate-x-full"
         }`}
-        aria-label="Toggle Notifications"
       >
-        <Bell size={20} />
-
-        {notifications.length > 0 && (
-          <span className="absolute -top-1.5 -right-1.5 min-w-4.5 h-4.5 bg-purple-600 text-white text-[10px] font-black rounded-full flex items-center justify-center px-1 animate-in zoom-in-50 border-2 border-white shadow-sm shadow-purple-200">
-            {notifications.length}
-          </span>
-        )}
-      </button>
-
-      {isOpen && (
-        <div className="absolute right-0 mt-2 w-80 sm:w-96 bg-white rounded-2xl shadow-xl shadow-purple-100/50 border border-gray-100 z-50 overflow-hidden origin-top-right animate-in fade-in slide-in-from-top-3 duration-200">
-          <div className="flex justify-between items-center p-4 border-b border-gray-50 bg-gray-50/50">
+        <div className="border-b border-gray-100 bg-gray-50/70 px-5 py-4">
+          <div className="flex items-center justify-between">
             <div>
-              <h3 className="font-bold text-gray-900 text-sm">Notifications</h3>
-              <p className="text-[11px] text-gray-400 font-medium">
+              <div className="flex items-center gap-2">
+                <h3 className="text-sm font-bold text-gray-900">
+                  Notifications
+                </h3>
+
+                {unreadNotifications.length > 0 && (
+                  <span className="rounded-full bg-purple-100 px-2 py-0.5 text-[10px] font-bold text-purple-700">
+                    {unreadNotifications.length} new
+                  </span>
+                )}
+              </div>
+
+              <p className="mt-1 text-[11px] text-gray-400">
                 Real-time task activity
               </p>
             </div>
 
-            {notifications.length > 0 && (
-              <button
-                onClick={clearAll}
-                className="text-[11px] text-purple-600 hover:text-purple-700 font-bold tracking-tight hover:underline transition-all"
-              >
-                Clear all
-              </button>
-            )}
-          </div>
-
-          <div className="max-h-80 overflow-y-auto divide-y divide-gray-50">
-            {isLoading ? (
-              <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
-                <Loader2
-                  size={22}
-                  className="text-purple-500 animate-spin mb-2"
-                />
-                <p className="text-xs text-gray-400 font-medium">
-                  Loading notifications...
-                </p>
-              </div>
-            ) : isError ? (
-              <div className="flex flex-col items-center justify-center py-10 px-4 text-center">
-                <div className="p-2.5 bg-red-50 text-red-500 rounded-xl mb-2">
-                  <AlertCircle size={18} />
-                </div>
-                <p className="text-xs font-bold text-gray-800">
-                  Failed to load
-                </p>
+            <div className="flex items-center gap-2">
+              {notifications.length > 0 && (
                 <button
-                  onClick={() => refetch()}
-                  className="text-[11px] text-purple-600 font-bold mt-1 hover:underline"
+                  onClick={handleDeleteAll}
+                  disabled={isDeletingAll}
+                  className="flex items-center gap-1 rounded-xl border border-red-100 bg-red-50 px-3 py-1.5 text-[11px] font-semibold text-red-600 transition hover:bg-red-100 disabled:opacity-50"
                 >
-                  Try again
+                  {isDeletingAll ? (
+                    <Loader2 size={12} className="animate-spin" />
+                  ) : (
+                    <Trash2 size={12} />
+                  )}
+                  Clear all
                 </button>
+              )}
+
+              <button
+                onClick={() => setIsOpen(false)}
+                className="rounded-xl border border-gray-200 p-1.5 text-gray-400 hover:bg-gray-50 hover:text-gray-600"
+              >
+                <X size={16} />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div className="flex-1 overflow-y-auto bg-gray-50/40">
+          {isLoading ? (
+            <div className="flex flex-col items-center justify-center py-14">
+              <Loader2 size={26} className="animate-spin text-purple-600" />
+
+              <p className="mt-3 text-xs font-medium text-gray-400">
+                Loading notifications...
+              </p>
+            </div>
+          ) : isError ? (
+            <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
+              <div className="rounded-2xl bg-red-50 p-3 text-red-500">
+                <AlertCircle size={24} />
               </div>
-            ) : notifications.length === 0 ? (
-              <div className="flex flex-col items-center justify-center py-12 px-4 text-center">
-                <div className="p-3 bg-purple-50 text-purple-400 rounded-2xl mb-2">
-                  <MessageSquare size={20} />
-                </div>
-                <p className="text-xs font-bold text-gray-800">
-                  All caught up!
-                </p>
-                <p className="text-[11px] text-gray-400 max-w-55 mt-0.5 leading-normal">
-                  New updates regarding assigned projects will appear here.
-                </p>
+
+              <h3 className="mt-4 text-sm font-bold text-gray-800">
+                Failed to load notifications
+              </h3>
+
+              <button
+                onClick={() => refetch()}
+                className="mt-4 rounded-xl bg-purple-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-purple-700"
+              >
+                Try again
+              </button>
+            </div>
+          ) : notifications.length === 0 ? (
+            <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+              <div className="rounded-3xl bg-purple-50 p-4 text-purple-400">
+                <MessageSquare size={24} />
               </div>
-            ) : (
-              notifications.map((item) => (
+
+              <h3 className="mt-4 text-sm font-bold text-gray-900">
+                All caught up!
+              </h3>
+
+              <p className="mt-2 max-w-60 text-[11px] leading-relaxed text-gray-400">
+                New updates regarding assigned tasks and projects will appear
+                here.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-3 p-4">
+              {notifications.map((item) => (
                 <div
-                  key={item.id}
-                  className="p-4 hover:bg-purple-50/30 transition-colors flex gap-3 items-start group animate-in slide-in-from-right-3 duration-300"
+                  key={item._id}
+                  className={`relative overflow-hidden rounded-2xl border bg-white p-4 transition-all hover:shadow-md ${
+                    !item.isRead
+                      ? "border-purple-100 shadow-sm shadow-purple-100/40"
+                      : "border-gray-200"
+                  }`}
                 >
-                  <span className="p-1.5 bg-purple-100 text-purple-600 rounded-lg shrink-0 mt-0.5">
-                    <CheckCircle2 size={14} />
-                  </span>
+                  {!item.isRead && (
+                    <div className="absolute left-0 top-0 h-full w-1 bg-purple-600" />
+                  )}
 
-                  <div className="space-y-0.5 flex-1 min-w-0">
-                    <p className="text-xs font-medium text-gray-600 wrap-break-word leading-relaxed">
-                      {item.message}
-                    </p>
+                  <div className="flex gap-3">
+                    <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-purple-50 text-purple-600">
+                      <CheckCircle2 size={18} />
+                    </div>
 
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-[10px] font-bold text-purple-600 bg-purple-50 px-1.5 py-0.5 rounded truncate max-w-full inline-block">
-                        {item.task.title}
-                      </span>
+                    <div className="flex-1 min-w-0">
+                      <p className="text-[13px] font-medium leading-relaxed text-gray-700 wrap-break-word">
+                        {item.message}
+                      </p>
+
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <span className="rounded-lg bg-purple-50 px-2.5 py-1 text-[10px] font-bold text-purple-700">
+                          {item.task?.title || "Task update"}
+                        </span>
+
+                        {!item.isRead && (
+                          <span className="rounded-lg bg-green-50 px-2 py-1 text-[10px] font-bold text-green-700">
+                            New
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="mt-4 flex items-center justify-between border-t border-gray-100 pt-3">
+                        <div className="flex items-center gap-1 text-[11px] text-gray-400">
+                          <Clock3 size={12} />
+
+                          <span>
+                            {new Date(item.createdAt || "").toLocaleString([], {
+                              month: "short",
+                              day: "numeric",
+                              hour: "2-digit",
+                              minute: "2-digit",
+                            })}
+                          </span>
+                        </div>
+
+                        <div className="flex items-center gap-2">
+                          {!item.isRead && (
+                            <button
+                              onClick={() => handleMarkAsRead(item._id)}
+                              disabled={isMarking}
+                              className="flex items-center gap-1 rounded-lg border border-green-100 bg-green-50 px-2.5 py-1 text-[11px] font-semibold text-green-700 transition hover:bg-green-100 disabled:opacity-50"
+                            >
+                              {isMarking ? (
+                                <Loader2 size={11} className="animate-spin" />
+                              ) : (
+                                <Check size={11} />
+                              )}
+                              Read
+                            </button>
+                          )}
+
+                          <button
+                            onClick={() => handleDeleteNotification(item._id)}
+                            disabled={isDeleting}
+                            className="flex items-center gap-1 rounded-lg border border-red-100 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-600 transition hover:bg-red-100 disabled:opacity-50"
+                          >
+                            {isDeleting ? (
+                              <Loader2 size={11} className="animate-spin" />
+                            ) : (
+                              <Trash2 size={11} />
+                            )}
+                            Delete
+                          </button>
+                        </div>
+                      </div>
                     </div>
                   </div>
                 </div>
-              ))
-            )}
-          </div>
+              ))}
+            </div>
+          )}
         </div>
-      )}
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="relative font-ubuntu">
+      {/* Notification Trigger */}
+      <button
+        onClick={() => setIsOpen(!isOpen)}
+        className={`relative flex h-11 w-11 items-center justify-center rounded-2xl border transition-all duration-200 active:scale-95 ${
+          isOpen
+            ? "border-purple-200 bg-purple-50 text-purple-600"
+            : "border-gray-200 bg-white text-gray-500 hover:bg-gray-50 hover:text-gray-700"
+        }`}
+      >
+        <Bell size={20} />
+
+        {unreadNotifications.length > 0 && (
+          <span className="absolute -right-1 -top-1 flex min-h-5 min-w-5 items-center justify-center rounded-full bg-purple-600 px-1 text-[10px] font-bold text-white shadow-lg">
+            {unreadNotifications.length}
+          </span>
+        )}
+      </button>
+
+      {/* Portal Container */}
+      {mounted && createPortal(sidebarContent, document.body)}
     </div>
   );
 };
